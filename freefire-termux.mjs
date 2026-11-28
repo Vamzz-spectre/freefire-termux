@@ -449,10 +449,30 @@ const majorLogin = async (token, options = {}) => {
   };
 };
 
+const getLoginData = async (session, options = {}) => {
+  const base = requireSession(session);
+  const lang = String(options.language || 'id');
+  const platform = Number(options.platform ?? 4);
+  const clientType = Number(options.clientType ?? 1);
+  const res = await request(`${base}/GetLoginData`, {
+    method: 'POST',
+    body: encrypt(encode([[1, lang], [2, platform], [3, clientType]])),
+    headers: gameHeaders(session, options.releaseVersion),
+  });
+  if (res.status !== 200) {
+    throw new Error(`getLoginData failed: HTTP ${res.status}`);
+  }
+  return { status: res.status, bytes: res.body.length };
+};
+
 const login = async (uid, password, options = {}) => {
   if (!uid || !password) throw new Error('uid and password are required');
   const token = await grantToken(trim(uid), trim(password));
-  return majorLogin(token, options);
+  const session = await majorLogin(token, options);
+  if (session.serverUrl && options.initLobby !== false) {
+    await getLoginData(session, options).catch(() => null);
+  }
+  return session;
 };
 
 const gameHeaders = (session, releaseVersion) => ({
@@ -760,6 +780,7 @@ export {
   lookup,
   createAccount,
   login,
+  getLoginData,
   search,
   stalk,
   registerGame,
@@ -774,6 +795,7 @@ export default {
   lookup,
   createAccount,
   login,
+  getLoginData,
   search,
   stalk,
   registerGame,
